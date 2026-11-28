@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-aidenix",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"description": "Aidenix node for n8n — B2B data on people and companies: find people with work emails and phones, check whether an address is still worth sending to, company and career signals, and ICP lead scoring with a drafted first message.",
 	"keywords": [
 		"n8n-community-node-package",
