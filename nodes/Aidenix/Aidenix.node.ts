@@ -31,11 +31,12 @@ export class Aidenix implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Aidenix',
 		name: 'aidenix',
-		icon: 'file:aidenix.svg',
+		icon: { light: 'file:aidenix-light.svg', dark: 'file:aidenix-dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{ $parameter["resource"] + ": " + $parameter["operation"] }}',
-		description: 'Find people and companies, check whether an email is still worth sending to, and score leads against your ICP',
+		description:
+			'Find people and companies, check whether an email is still worth sending to, and score leads against your ICP',
 		defaults: {
 			name: 'Aidenix',
 		},
@@ -84,7 +85,8 @@ export class Aidenix implements INodeType {
 					{
 						name: 'Person Signals',
 						value: 'personSignals',
-						description: 'Who the person is, what they publish on LinkedIn and X, where they are in their career',
+						description:
+							'Who the person is, what they publish on LinkedIn and X, where they are in their career',
 						action: 'Profile a person',
 					},
 				],
@@ -251,19 +253,6 @@ export class Aidenix implements INodeType {
 				},
 			},
 			{
-				displayName: 'Deliverability',
-				name: 'deliverability',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether to add the SMTP layer — does the mailbox accept mail. Slow, and blind on catch-all domains.',
-				displayOptions: {
-					show: {
-						operation: ['emailIntel'],
-					},
-				},
-			},
-			{
 				displayName: 'Person',
 				name: 'person',
 				type: 'string',
@@ -290,34 +279,6 @@ export class Aidenix implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['companySignals', 'companyPeople'],
-					},
-				},
-			},
-			{
-				displayName: 'Roles',
-				name: 'roles',
-				type: 'string',
-				default: '',
-				placeholder: 'founder,ceo',
-				description:
-					'Comma-separated role filter — the people who answer cold email: founder, ceo, cto, cpo, cxo, product, growth, sales. Leave empty for the whole team.',
-				displayOptions: {
-					show: {
-						operation: ['companyPeople'],
-					},
-				},
-			},
-			{
-				displayName: 'Top',
-				name: 'top',
-				type: 'number',
-				default: 25,
-				typeOptions: { minValue: 1, maxValue: 200 },
-				description:
-					'How many people to return by name. The metrics always describe the whole team behind those rows.',
-				displayOptions: {
-					show: {
-						operation: ['companyPeople'],
 					},
 				},
 			},
@@ -351,19 +312,6 @@ export class Aidenix implements INodeType {
 				},
 			},
 			{
-				displayName: 'Batch Name',
-				name: 'batchName',
-				type: 'string',
-				default: '',
-				placeholder: 'Q3 outbound',
-				description: 'Optional name so the batch is findable later',
-				displayOptions: {
-					show: {
-						operation: ['scoreList'],
-					},
-				},
-			},
-			{
 				displayName: 'Batch ID',
 				name: 'jobId',
 				type: 'string',
@@ -374,22 +322,6 @@ export class Aidenix implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['batchStatus', 'batchResults'],
-					},
-				},
-			},
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				default: 50,
-				typeOptions: {
-					minValue: 1,
-					maxValue: 100,
-				},
-				description: 'Max number of results to return',
-				displayOptions: {
-					show: {
-						operation: ['batchResults'],
 					},
 				},
 			},
@@ -409,43 +341,31 @@ export class Aidenix implements INodeType {
 				},
 			},
 			{
-				displayName: 'People per Page',
-				name: 'pageSize',
-				type: 'number',
-				default: 25,
-				typeOptions: {
-					minValue: 1,
-					maxValue: 100,
-				},
-				description: 'Each person returned costs one request of your quota',
-				displayOptions: {
-					show: {
-						operation: ['personSearch'],
-					},
-				},
-			},
-			{
-				displayName: 'Only With Contacts',
-				name: 'onlyWithContacts',
+				displayName: 'Return All',
+				name: 'returnAll',
 				type: 'boolean',
 				default: false,
-				description: 'Whether to skip people without any email or phone',
+				description: 'Whether to return all results or only up to a given limit',
 				displayOptions: {
 					show: {
-						operation: ['personSearch'],
+						operation: ['personSearch', 'batchResults'],
 					},
 				},
 			},
 			{
-				displayName: 'Cursor',
-				name: 'cursor',
-				type: 'string',
-				default: '',
-				placeholder: '={{ $json.next_cursor }}',
-				description: 'The next_cursor of the previous page. Leave empty for the first page.',
+				displayName: 'Limit',
+				name: 'limit',
+				type: 'number',
+				default: 50,
+				typeOptions: {
+					minValue: 1,
+				},
+				description: 'Max number of results to return',
+				hint: 'On Person Search every person returned costs one request of your quota',
 				displayOptions: {
 					show: {
-						operation: ['batchResults', 'personSearch'],
+						operation: ['personSearch', 'batchResults'],
+						returnAll: [false],
 					},
 				},
 			},
@@ -479,30 +399,139 @@ export class Aidenix implements INodeType {
 				},
 			},
 			{
-				displayName: 'Relationships',
-				name: 'relationships',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether to expand the attention teaser into the full map: organizations the team follows, accounts influencing the buyer, internal amplifiers by role',
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: {
+					show: {
+						operation: ['emailIntel', 'emailIntelBulk'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Deliverability',
+						name: 'deliverability',
+						type: 'boolean',
+						default: false,
+						description:
+							'Whether to add the SMTP layer — does the mailbox accept mail. Slow, and blind on catch-all domains.',
+					},
+					{
+						displayName: 'Enrich',
+						name: 'enrich',
+						type: 'boolean',
+						default: false,
+						description:
+							'Whether to add the dossier: age, breach exposure, domain reputation, footprint, company. Slow.',
+					},
+				],
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
 				displayOptions: {
 					show: {
 						operation: ['companySignals'],
 					},
 				},
+				options: [
+					{
+						displayName: 'Enrich',
+						name: 'enrich',
+						type: 'boolean',
+						default: false,
+						description:
+							'Whether to add the model read of the attention map. Needs Relationships on; slow.',
+					},
+					{
+						displayName: 'Relationships',
+						name: 'relationships',
+						type: 'boolean',
+						default: false,
+						description:
+							'Whether to expand the attention teaser into the full map: organizations the team follows, accounts influencing the buyer, internal amplifiers by role',
+					},
+				],
 			},
 			{
-				displayName: 'Enrich',
-				name: 'enrich',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether to add the enrichment layer. On an address it is the dossier (age, breach exposure, domain reputation, footprint, company). On a company it is the model read of the attention map, and it needs Relationships on. Both are slow.',
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
 				displayOptions: {
 					show: {
-						operation: ['emailIntel', 'companySignals'],
+						operation: ['companyPeople'],
 					},
 				},
+				options: [
+					{
+						displayName: 'Roles',
+						name: 'roles',
+						type: 'string',
+						default: '',
+						placeholder: 'founder,ceo',
+						description:
+							'Comma-separated role filter — the people who answer cold email: founder, ceo, cto, cpo, cxo, product, growth, sales. Leave empty for the whole team.',
+					},
+					{
+						displayName: 'Top',
+						name: 'top',
+						type: 'number',
+						default: 25,
+						typeOptions: { minValue: 1, maxValue: 200 },
+						description:
+							'How many people to return by name. The metrics always describe the whole team behind those rows.',
+					},
+				],
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: {
+					show: {
+						operation: ['scoreList'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Batch Name',
+						name: 'batchName',
+						type: 'string',
+						default: '',
+						placeholder: 'Q3 outbound',
+						description: 'A name so the batch is findable later',
+					},
+				],
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: {
+					show: {
+						operation: ['personSearch'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Only With Contacts',
+						name: 'onlyWithContacts',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to skip people without any email or phone',
+					},
+				],
 			},
 			{
 				displayName: 'Options',
@@ -614,7 +643,39 @@ export class Aidenix implements INodeType {
 				const options = this.getNodeParameter('options', i, {}) as BusinessFitOptions;
 				const text = (name: string) =>
 					((this.getNodeParameter(name, i, '') as string) ?? '').trim();
-				const flag = (name: string) => this.getNodeParameter(name, i, false) === true;
+				// необязательные поля живут в коллекции Additional Fields
+				const extra = this.getNodeParameter('additionalFields', i, {}) as IDataObject;
+				const flag = (name: string) => extra[name] === true;
+				const extraText = (name: string) => String(extra[name] ?? '').trim();
+				const returnAll = this.getNodeParameter('returnAll', i, false) === true;
+				const wanted = returnAll
+					? Infinity
+					: Math.max(1, Number(this.getNodeParameter('limit', i, 50)) || 50);
+				const send = async (
+					method: 'GET' | 'POST',
+					url: string,
+					body?: IDataObject,
+				): Promise<IDataObject> => {
+					const response = await callWithRetry(
+						() =>
+							this.helpers.httpRequest({
+								method,
+								...(body ? { body } : {}),
+								url,
+								headers: {
+									'X-API-Token': apiToken,
+									'X-Integration-Source': 'n8n',
+								},
+								json: true,
+								timeout: REQUEST_TIMEOUT_MS,
+							}),
+						options.maxRetries ?? 10,
+						options.retryDelayMs ?? 5000,
+					);
+					if (!response.ok)
+						throw new NodeApiError(this.getNode(), response.error as JsonObject, { itemIndex: i });
+					return (response.value ?? {}) as IDataObject;
+				};
 				const list = (name: string) =>
 					text(name)
 						.split(/[\s,;]+/)
@@ -669,9 +730,9 @@ export class Aidenix implements INodeType {
 						});
 					}
 					const params = new URLSearchParams();
-					const roles = text('roles');
+					const roles = extraText('roles');
 					if (roles) params.set('roles', roles);
-					const top = this.getNodeParameter('top', i, 25) as number;
+					const top = Number(extra.top ?? 25);
 					if (top) params.set('top', String(top));
 					const query = params.toString();
 					url =
@@ -696,29 +757,38 @@ export class Aidenix implements INodeType {
 							itemIndex: i,
 						});
 					}
-					method = 'POST';
 					url = `${baseUrl}/api/person/search`;
-					body = {
-						filters,
-						limit: this.getNodeParameter('pageSize', i, 25) as number,
-						only_with_contacts: flag('onlyWithContacts'),
-					};
-					// курсор страницы — массив; из выражения n8n он приходит строкой JSON
-					const rawCursor = this.getNodeParameter('cursor', i, '') as unknown;
-					if (Array.isArray(rawCursor)) body.cursor = rawCursor;
-					else if (typeof rawCursor === 'string' && rawCursor.trim()) {
-						try {
-							body.cursor = JSON.parse(rawCursor);
-						} catch {
-							throw new NodeOperationError(
-								this.getNode(),
-								'The "Cursor" parameter is not valid JSON.',
-								{
-									itemIndex: i,
-								},
-							);
+					// страницы листаем сами по next_cursor (массив search_after), каждый человек — отдельный item
+					try {
+						let cursor: unknown;
+						let got = 0;
+						do {
+							const page = await send('POST', url, {
+								filters,
+								limit: Math.min(100, wanted - got),
+								only_with_contacts: flag('onlyWithContacts'),
+								...(cursor ? { cursor } : {}),
+							} as IDataObject);
+							const people = (page.people as IDataObject[] | undefined) ?? [];
+							for (const person of people.slice(0, wanted - got)) {
+								results.push({ json: person, pairedItem: { item: i } });
+							}
+							got += Math.min(people.length, wanted - got);
+							cursor = people.length ? page.next_cursor : null;
+						} while (cursor && got < wanted);
+					} catch (error) {
+						if (this.continueOnFail()) {
+							results.push({
+								json: { error: (error as Error).message, url },
+								pairedItem: { item: i },
+							});
+							continue;
 						}
+						throw error instanceof NodeApiError
+							? error
+							: new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
 					}
+					continue;
 				} else if (operation === 'emailIntelBulk') {
 					const emails = list('emails');
 					if (!emails.length) {
@@ -739,22 +809,43 @@ export class Aidenix implements INodeType {
 					method = 'POST';
 					url = `${baseUrl}/api/search/business-fit/batch/submit`;
 					body = { items: contacts };
-					const batchName = text('batchName');
+					const batchName = extraText('batchName');
 					if (batchName) body.name = batchName;
 				} else if (operation === 'batchStatus') {
 					const jobId = required('jobId', 'Batch ID');
 					url = `${baseUrl}/api/search/business-fit/batch/${encodeURIComponent(jobId)}`;
 				} else if (operation === 'batchResults') {
 					const jobId = required('jobId', 'Batch ID');
-					const params = new URLSearchParams();
-					const limit = this.getNodeParameter('limit', i, 0) as number;
-					if (limit) params.set('limit', String(limit));
-					const cursor = text('cursor');
-					if (cursor) params.set('cursor', cursor);
-					const qs = params.toString();
-					url =
-						`${baseUrl}/api/search/business-fit/batch/${encodeURIComponent(jobId)}/results` +
-						(qs ? `?${qs}` : '');
+					url = `${baseUrl}/api/search/business-fit/batch/${encodeURIComponent(jobId)}/results`;
+					// страницы листаем сами по next_cursor (строка), каждая оценка — отдельный item
+					try {
+						let cursor: string | null = null;
+						let got = 0;
+						do {
+							const params = new URLSearchParams();
+							params.set('limit', String(Math.min(100, wanted - got)));
+							if (cursor) params.set('cursor', cursor);
+							const page = await send('GET', `${url}?${params.toString()}`);
+							const rows = (page.items as IDataObject[] | undefined) ?? [];
+							for (const row of rows.slice(0, wanted - got)) {
+								results.push({ json: row, pairedItem: { item: i } });
+							}
+							got += Math.min(rows.length, wanted - got);
+							cursor = rows.length ? ((page.next_cursor as string | null) ?? null) : null;
+						} while (cursor && got < wanted);
+					} catch (error) {
+						if (this.continueOnFail()) {
+							results.push({
+								json: { error: (error as Error).message, url },
+								pairedItem: { item: i },
+							});
+							continue;
+						}
+						throw error instanceof NodeApiError
+							? error
+							: new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
+					}
+					continue;
 				} else if (operation === 'accountContext') {
 					url = `${baseUrl}/api/users/me/context`;
 				} else if (operation === 'icpProfiles') {
@@ -774,24 +865,7 @@ export class Aidenix implements INodeType {
 				}
 
 				try {
-					const response = await callWithRetry(
-						() =>
-							this.helpers.httpRequest({
-								method,
-								...(body ? { body } : {}),
-								url,
-								headers: {
-									'X-API-Token': apiToken,
-									'X-Integration-Source': 'n8n',
-								},
-								json: true,
-								timeout: REQUEST_TIMEOUT_MS,
-							}),
-						options.maxRetries ?? 10,
-						options.retryDelayMs ?? 5000,
-					);
-					if (!response.ok) throw new NodeApiError(this.getNode(), response.error as JsonObject, { itemIndex: i });
-					results.push({ json: response.value as IDataObject, pairedItem: { item: i } });
+					results.push({ json: await send(method, url, body), pairedItem: { item: i } });
 				} catch (error) {
 					if (this.continueOnFail()) {
 						results.push({
@@ -878,7 +952,8 @@ export class Aidenix implements INodeType {
 					maxRetries,
 					retryDelayMs,
 				);
-				if (!response.ok) throw new NodeApiError(this.getNode(), response.error as JsonObject, { itemIndex: i });
+				if (!response.ok)
+					throw new NodeApiError(this.getNode(), response.error as JsonObject, { itemIndex: i });
 
 				results.push({
 					json: response.value as IDataObject,

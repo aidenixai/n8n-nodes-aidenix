@@ -430,7 +430,13 @@ describe('Aidenix node — intelligence layers', () => {
 	it('asks the email layer with only the flags that are on', async () => {
 		const httpRequest = jest.fn().mockResolvedValue({ verdict: 'current-likely' });
 		const { ctx } = createContext({
-			parameters: [{ operation: 'emailIntel', email: ' jane@example.com ', enrich: true }],
+			parameters: [
+				{
+					operation: 'emailIntel',
+					email: ' jane@example.com ',
+					additionalFields: { enrich: true },
+				},
+			],
 			httpRequest,
 		});
 
@@ -470,8 +476,7 @@ describe('Aidenix node — intelligence layers', () => {
 				{
 					operation: 'companySignals',
 					company: 'example.com',
-					relationships: true,
-					enrich: true,
+					additionalFields: { relationships: true, enrich: true },
 				},
 			],
 			httpRequest,
@@ -488,7 +493,11 @@ describe('Aidenix node — intelligence layers', () => {
 		const httpRequest = jest.fn().mockResolvedValue({ resolved: true });
 		const { ctx } = createContext({
 			parameters: [
-				{ operation: 'companyPeople', company: 'lemlist.com', roles: 'founder,ceo', top: 10 },
+				{
+					operation: 'companyPeople',
+					company: 'lemlist.com',
+					additionalFields: { roles: 'founder,ceo', top: 10 },
+				},
 			],
 			httpRequest,
 		});
@@ -500,32 +509,75 @@ describe('Aidenix node — intelligence layers', () => {
 		);
 	});
 
-	it('posts person search filters, page size and cursor as a body', async () => {
-		const httpRequest = jest.fn().mockResolvedValue({ total: 1, people: [] });
+	it('posts person search filters and returns one item per person up to the limit', async () => {
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValue({
+				total: 900,
+				people: [{ name: 'a' }, { name: 'b' }],
+				next_cursor: [1, 'x'],
+			});
 		const { ctx } = createContext({
 			parameters: [
 				{
 					operation: 'personSearch',
 					filters: '{"titles": ["cto"], "new_in_role_days": 90}',
-					pageSize: 50,
-					cursor: '[17.2, "abc"]',
-					onlyWithContacts: true,
+					limit: 2,
+					additionalFields: { onlyWithContacts: true },
 				},
 			],
 			httpRequest,
 		});
 
-		await run(ctx);
+		const result = await run(ctx);
 
+		expect(httpRequest).toHaveBeenCalledTimes(1);
 		const call = httpRequest.mock.calls[0][0];
 		expect(call.method).toBe('POST');
 		expect(call.url).toBe('http://localhost:8080/api/person/search');
 		expect(call.body).toEqual({
 			filters: { titles: ['cto'], new_in_role_days: 90 },
-			limit: 50,
+			limit: 2,
 			only_with_contacts: true,
-			cursor: [17.2, 'abc'],
 		});
+		expect(result[0].map((r) => r.json)).toEqual([{ name: 'a' }, { name: 'b' }]);
+	});
+
+	it('follows next_cursor across pages when Return All is on', async () => {
+		const page1 = Array.from({ length: 100 }, (_, k) => ({ n: k }));
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValueOnce({ people: page1, next_cursor: [17.2, 'abc'] })
+			.mockResolvedValueOnce({ people: [{ n: 100 }], next_cursor: null });
+		const { ctx } = createContext({
+			parameters: [{ operation: 'personSearch', filters: '{"titles": ["cto"]}', returnAll: true }],
+			httpRequest,
+		});
+
+		const result = await run(ctx);
+
+		expect(httpRequest).toHaveBeenCalledTimes(2);
+		expect(httpRequest.mock.calls[0][0].body.limit).toBe(100);
+		expect(httpRequest.mock.calls[0][0].body.cursor).toBeUndefined();
+		expect(httpRequest.mock.calls[1][0].body.cursor).toEqual([17.2, 'abc']);
+		expect(result[0]).toHaveLength(101);
+	});
+
+	it('stops paging as soon as the limit is reached', async () => {
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValueOnce({ people: Array.from({ length: 100 }, () => ({})), next_cursor: [1] })
+			.mockResolvedValueOnce({ people: Array.from({ length: 20 }, () => ({})), next_cursor: [2] });
+		const { ctx } = createContext({
+			parameters: [{ operation: 'personSearch', filters: '{"titles": ["cto"]}', limit: 120 }],
+			httpRequest,
+		});
+
+		const result = await run(ctx);
+
+		expect(httpRequest).toHaveBeenCalledTimes(2);
+		expect(httpRequest.mock.calls[1][0].body.limit).toBe(20);
+		expect(result[0]).toHaveLength(120);
 	});
 
 	it('refuses person search without filters before spending the request', async () => {
@@ -559,7 +611,7 @@ describe('Aidenix node — batches, account and ICP', () => {
 				{
 					operation: 'emailIntelBulk',
 					emails: 'one@company.com, two@company.com',
-					enrich: true,
+					additionalFields: { deliverability: true, enrich: true },
 				},
 			],
 			httpRequest,
@@ -572,7 +624,7 @@ describe('Aidenix node — batches, account and ICP', () => {
 		expect(request.url).toBe('http://localhost:8080/api/email/intel/bulk');
 		expect(request.body).toEqual({
 			emails: ['one@company.com', 'two@company.com'],
-			deliverability: false,
+			deliverability: true,
 			enrich: true,
 		});
 	});
@@ -584,7 +636,7 @@ describe('Aidenix node — batches, account and ICP', () => {
 				{
 					operation: 'scoreList',
 					items: 'a@x.com,\nb@x.com; c@x.com',
-					batchName: 'Q3 outbound',
+					additionalFields: { batchName: 'Q3 outbound' },
 				},
 			],
 			httpRequest,
@@ -600,18 +652,41 @@ describe('Aidenix node — batches, account and ICP', () => {
 		});
 	});
 
-	it('carries limit and cursor into the results page', async () => {
-		const httpRequest = jest.fn().mockResolvedValue({ items: [], next_cursor: null });
+	it('reads every results page when Return All is on, one item per analysis', async () => {
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValueOnce({ items: [{ id: 1 }, { id: 2 }], next_cursor: 'abc' })
+			.mockResolvedValueOnce({ items: [{ id: 3 }], next_cursor: null });
 		const { ctx } = createContext({
-			parameters: [{ operation: 'batchResults', jobId: 'b 1', limit: 25, cursor: 'abc' }],
+			parameters: [{ operation: 'batchResults', jobId: 'b 1', returnAll: true }],
 			httpRequest,
 		});
 
-		await run(ctx);
+		const result = await run(ctx);
 
 		expect(httpRequest.mock.calls[0][0].url).toBe(
-			'http://localhost:8080/api/search/business-fit/batch/b%201/results?limit=25&cursor=abc',
+			'http://localhost:8080/api/search/business-fit/batch/b%201/results?limit=100',
 		);
+		expect(httpRequest.mock.calls[1][0].url).toBe(
+			'http://localhost:8080/api/search/business-fit/batch/b%201/results?limit=100&cursor=abc',
+		);
+		expect(result[0].map((r) => r.json)).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+	});
+
+	it('asks only for the limit when Return All is off', async () => {
+		const httpRequest = jest.fn().mockResolvedValue({ items: [{ id: 1 }], next_cursor: 'abc' });
+		const { ctx } = createContext({
+			parameters: [{ operation: 'batchResults', jobId: 'b1', limit: 1 }],
+			httpRequest,
+		});
+
+		const result = await run(ctx);
+
+		expect(httpRequest).toHaveBeenCalledTimes(1);
+		expect(httpRequest.mock.calls[0][0].url).toBe(
+			'http://localhost:8080/api/search/business-fit/batch/b1/results?limit=1',
+		);
+		expect(result[0]).toHaveLength(1);
 	});
 
 	it('reads the account context with no body at all', async () => {

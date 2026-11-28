@@ -120,6 +120,8 @@ A minimal "score-and-send" workflow:
 
 That's the whole pipeline. Idempotency is on by default — re-running a *failed execution* reuses the cached Aidenix response instead of paying for it twice. Running the workflow again on the same lead in a new execution is a fresh computation.
 
+Optional inputs — Deliverability, Enrich, Relationships, Roles, Top, Batch Name, Only With Contacts — sit under **Additional Fields**, so the form shows only what an operation needs.
+
 ## Operations
 
 ### Business Fit
@@ -177,14 +179,14 @@ The account moment behind the lead: firmographics and revenue, team makeup, hiri
 
 ### Person Search
 
-People who fit — by role, company and timing — with their contacts: name, title, company, LinkedIn, the work email at the current employer, all known work emails, personal emails and phones from professional sources, months in role and why they matched. Opted-out people are excluded. Each person returned costs one request; start with a small page to see the total, then pass `next_cursor` to continue.
+People who fit — by role, company and timing — with their contacts: name, title, company, LinkedIn, the work email at the current employer, all known work emails, personal emails and phones from professional sources, months in role and why they matched. Opted-out people are excluded. Each person comes out as its own item and costs one request; the node follows the pages itself, so set a Limit or turn on Return All.
 
 | Parameter          | Type    | Required | Description |
 | ------------------ | ------- | -------- | ----------- |
 | Filters (JSON)     | json    | Yes      | AND across keys, OR inside a list. Who: `titles`, `levels`, `departments`, `decision_makers`, `countries`, `states`, `cities`, `skills`, `programming_languages`. Where: `industries`, `company_size_min/max`, `company_countries`, `technologies`, `company_hiring`, `funded_since`, `founded_after`, `domains`, `companies`, `exclude_domains`. Timing: `new_in_role_days`, `past_companies`, `overdue_only`, `likes_posts_of`, `engages_with_topics`. |
-| People per Page    | number  | No       | 1–100, default 25. |
-| Cursor             | string  | No       | `next_cursor` of the previous page. |
-| Only With Contacts | boolean | No       | Skip people without any email or phone. |
+| Return All         | boolean | No       | Follow every page. Each person still costs one request. |
+| Limit              | number  | No       | How many people to return when Return All is off. Default 50. |
+| Only With Contacts | boolean | No       | Additional field: skip people without any email or phone. |
 
 ### Company People
 
@@ -219,13 +221,13 @@ How far along a batch is: done, pending, failed, served from cache, and how many
 
 ### Batch Results
 
-The analyses themselves, one page at a time. Feed `next_cursor` from the previous page back into Cursor; an empty cursor means you are at the end.
+The analyses themselves, one item per contact. The node follows the pages itself.
 
 | Parameter | Type   | Required | Description                                     |
 | --------- | ------ | -------- | ----------------------------------------------- |
 | Batch ID  | string | Yes      | The ID returned by **Score a List**.            |
-| Limit     | number | No       | Results per page, up to 100.                    |
-| Cursor    | string | No       | `next_cursor` of the previous page.             |
+| Return All | boolean | No      | Read every page of the batch.                   |
+| Limit     | number | No       | How many analyses to return when Return All is off. Default 50. |
 
 ### Account Context
 

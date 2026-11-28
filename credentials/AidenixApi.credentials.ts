@@ -13,7 +13,7 @@ export class AidenixApi implements ICredentialType {
 
 	documentationUrl = 'https://aidenix.com/api';
 
-	icon: Icon = 'file:aidenix.svg';
+	icon: Icon = { light: 'file:aidenix-light.svg', dark: 'file:aidenix-dark.svg' };
 
 	properties: INodeProperties[] = [
 		{
@@ -31,7 +31,8 @@ export class AidenixApi implements ICredentialType {
 			type: 'string',
 			default: 'https://api.aidenix.com',
 			placeholder: 'https://api.aidenix.com',
-			description: 'Base URL of the Aidenix API. Override only for self-hosted or dedicated tenants.',
+			description:
+				'Base URL of the Aidenix API. Override only for self-hosted or dedicated tenants.',
 		},
 	];
 
